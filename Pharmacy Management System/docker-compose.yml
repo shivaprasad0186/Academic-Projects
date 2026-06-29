@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  # Database Service
+  db:
+    image: postgres:15-alpine
+    container_name: pharmacy_postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pharmacy_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Automatically run schema setup on container spin up
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+
+  # Backend Service API
+  backend:
+    build: ./backend
+    container_name: pharmacy_backend_api
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/pharmacy_db
+      - JWT_SECRET=supersecretjwtkeyforpharmacyoperations
+    depends_on:
+      - db
+
+  # Frontend Service Web App
+  frontend:
+    build: ./frontend
+    container_name: pharmacy_frontend_web
+    restart: always
+    ports:
+      - "80:80"
+    environment:
+      - VITE_API_URL=http://localhost:5000/api
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+    driver: local
